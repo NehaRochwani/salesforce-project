@@ -1,0 +1,209 @@
+<template>
+    <div class="pos-container">
+        <!-- Main Ordering Section -->
+        <div class="main-panel">
+            <lightning-card title="Restaurant POS" icon-name="custom:custom14">
+                <!-- Header Controls -->
+                <div class="header-controls">
+                    <lightning-combobox
+                        name="restaurant"
+                        label="Restaurant Outlet"
+                        value={restaurantId}
+                        placeholder="Select Restaurant"
+                        options={restaurantOptions}
+                        onchange={handleRestaurant}
+                        required>
+                    </lightning-combobox>
+
+                    <lightning-radio-group
+                        name="orderType"
+                        label="Order Type"
+                        options={orderTypeOptions}
+                        value={orderType}
+                        type="button"
+                        onchange={handleOrderType}>
+                    </lightning-radio-group>
+                </div>
+
+                <!-- Conditional Fields based on Order Type -->
+                <div class="conditional-fields-panel">
+                    <!-- Dine-In Form -->
+                    <template if:true={isDineIn}>
+                        <lightning-combobox
+                            name="table"
+                            label="Select Table"
+                            value={tableId}
+                            placeholder="Choose an available table"
+                            options={tableOptions}
+                            onchange={handleTable}
+                            required={isDineIn}>
+                        </lightning-combobox>
+                    </template>
+
+                    <!-- Takeaway Form -->
+                    <template if:true={isTakeaway}>
+                        <div class="customer-grid">
+                            <lightning-input label="Customer Name" value={customerName} onchange={handleCustomerName}></lightning-input>
+                            <lightning-input label="Phone Number" type="tel" value={customerPhone} onchange={handleCustomerPhone}></lightning-input>
+                        </div>
+                    </template>
+
+                    <!-- Delivery Form -->
+                    <template if:true={isDelivery}>
+                        <div class="customer-grid">
+                            <lightning-input label="Customer Name" value={customerName} onchange={handleCustomerName}></lightning-input>
+                            <lightning-input label="Phone Number" type="tel" value={customerPhone} onchange={handleCustomerPhone}></lightning-input>
+                        </div>
+                        <lightning-textarea label="Delivery Address" value={deliveryAddress} onchange={handleDeliveryAddress} required={isDelivery}></lightning-textarea>
+                    </template>
+                </div>
+
+                <!-- Menu and Category Section -->
+                <template if:true={restaurantId}>
+                    <div class="menu-section">
+                        <!-- Captured selection using onselect attribute -->
+                        <lightning-tabset variant="scoped" active-tab-value={selectedCategory} onselect={handleCategorySelect}>
+                            <lightning-tab label="All Items" value="All"></lightning-tab>
+                            <template for:each={categories} for:item="cat">
+                                <lightning-tab label={cat.Name} value={cat.Id} key={cat.Id}></lightning-tab>
+                            </template>
+                        </lightning-tabset>
+
+                        <!-- Menu Grid -->
+                        <div class="menuGrid">
+                            <template for:each={filteredMenu} for:item="item">
+                                <div class="card" key={item.Id}>
+                                    <div class="image-container">
+                                        <template if:true={item.Item_Image_URL__c}>
+                                            <img src={item.Item_Image_URL__c} alt={item.Name}>
+                                        </template>
+                                        <template if:false={item.Item_Image_URL__c}>
+                                            <div class="placeholder-img">🍕</div>
+                                        </template>
+                                    </div>
+                                    <div class="card-details">
+                                        <h3>{item.Name}</h3>
+                                        <div class="card-meta">
+                                            <span class="price">₹{item.Price__c}</span>
+                                            <span class="diet-indicator">
+                                                <template if:true={item.Is_Veg__c}>
+                                                    <span class="veg-dot">🟢 Veg</span>
+                                                </template>
+                                                <template if:false={item.Is_Veg__c}>
+                                                    <span class="nonveg-dot">🔴 Non Veg</span>
+                                                </template>
+                                            </span>
+                                        </div>
+                                        <lightning-button 
+                                            variant="brand-outline" 
+                                            label="Add" 
+                                            icon-name="utility:add"
+                                            onclick={addToCart} 
+                                            data-id={item.Id}
+                                            class="add-btn">
+                                        </lightning-button>
+                                    </div>
+                                </div>
+                            </template>
+                        </div>
+                    </div>
+                </template>
+                <template if:false={restaurantId}>
+                    <div class="slds-align_absolute-center no-outlet-msg">
+                        <p>Please select a restaurant outlet to browse the menu.</p>
+                    </div>
+                </template>
+            </lightning-card>
+        </div>
+
+        <!-- Right Cart Panel -->
+        <div class="cart-panel">
+            <lightning-card title="Live Cart" icon-name="utility:opened_folder">
+                <div class="cart-content">
+                    <template if:true={cart.length}>
+                        <div class="cart-items-list">
+                            <template for:each={cart} for:item="line">
+                                <div class="cartLine" key={line.Id}>
+                                    <div class="cart-item-info">
+                                        <span class="item-name">{line.Name}</span>
+                                        <span class="item-unit-price">₹{line.Price__c}</span>
+                                    </div>
+                                    <div class="cart-actions">
+                                        <lightning-button-icon
+                                            icon-name="utility:dash"
+                                            variant="border-filled"
+                                            size="small"
+                                            data-id={line.Id}
+                                            onclick={decreaseQty}>
+                                        </lightning-button-icon>
+                                        <span class="quantity-badge">{line.quantity}</span>
+                                        <lightning-button-icon
+                                            icon-name="utility:add"
+                                            variant="border-filled"
+                                            size="small"
+                                            data-id={line.Id}
+                                            onclick={increaseQty}>
+                                        </lightning-button-icon>
+                                        <span class="line-total">₹{line.total}</span>
+                                        <lightning-button-icon
+                                            icon-name="utility:delete"
+                                            variant="bare-inverse"
+                                            alternative-text="Remove"
+                                            class="delete-btn"
+                                            onclick={removeItem}
+                                            data-id={line.Id}>
+                                        </lightning-button-icon>
+                                    </div>
+                                </div>
+                            </template>
+                        </div>
+
+                        <!-- Summary Block -->
+                        <div class="cart-summary">
+                            <div class="summary-row">
+                                <span>Subtotal</span>
+                                <span>₹{subtotal}</span>
+                            </div>
+                            <div class="summary-row">
+                                <span>GST (5%)</span>
+                                <span>₹{gst}</span>
+                            </div>
+                            <hr class="summary-divider"/>
+                            <div class="summary-row grand-total">
+                                <span>Grand Total</span>
+                                <span>₹{grandTotal}</span>
+                            </div>
+                        </div>
+
+                        <!-- Payment & Checkout Options -->
+                        <div class="checkout-section">
+                            <lightning-combobox
+                                name="paymentMethod"
+                                label="Payment Method"
+                                value={paymentMethod}
+                                options={paymentOptions}
+                                onchange={handlePayment}
+                                required>
+                            </lightning-combobox>
+
+                            <lightning-button
+                                variant="brand"
+                                label="PLACE ORDER"
+                                icon-name="utility:check"
+                                onclick={placeOrder}
+                                class="place-order-btn"
+                                stretch>
+                            </lightning-button>
+                        </div>
+                    </template>
+                    <template if:false={cart.length}>
+                        <div class="empty-cart-state">
+                            <lightning-icon icon-name="utility:routing_offline" size="large"></lightning-icon>
+                            <p>Cart is empty. Add items from the menu.</p>
+                        </div>
+                    </template>
+                </div>
+            </lightning-card>
+        </div>
+    </div>
+</template>
